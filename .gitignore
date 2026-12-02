@@ -23,3 +23,6 @@ SBOL-visual-master/
 
 # your own working workbook - never published
 my_constructs.xlsx
+
+# a release zip unpacked next to the script, not a second copy of the project
+cistron-*/
