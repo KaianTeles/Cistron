@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
+
+# Excel lock files
+~$*
+
+# generated figures: the one in examples/ is committed on purpose
+*.svg
+*.pdf
+*.png
+!examples/*.svg
+!examples/*.png
+theme_samples/
+construct_*.svg
+
+# SBOL Visual reference glyphs (not part of this project)
+SBOL-visual-master/
+
+# your own working workbook - never published
+my_constructs.xlsx
