@@ -168,6 +168,39 @@ Rebuild with `python3 examples/make_gallery.py`.
 
 ![part types](examples/gallery_parts.png)
 
+#### Which shapes are the standard, and which are ours
+
+Where [SBOL Visual 3](https://sbolstandard.org/visual-glyphs/) defines a
+glyph for a feature, that is the shape drawn here, at the proportions of
+the reference grid. **25 of the 55 part types are SBOL shapes**: promoter,
+operator, terminator, RBS, CDS (and `marker`, `reporter`), ncRNA (and
+`sgrna`, `shrna`), origin of replication and of transfer, recombination
+site, primer binding site, overhang, restriction site, protease site,
+assembly scar, inert spacer, intron, aptamer, engineered region,
+chromosomal locus, stop codon and unspecified.
+
+The other **30 are cistron's own**. The standard has no glyph for a
+transit peptide, an affinity tag, a 2A peptide, a linker, an insulator, an
+enhancer, an LTR, a homology arm, a PAM and so on, and drawing every one
+of them as "no glyph assigned" would say less than giving each a shape.
+
+Nothing here claims to be standard when it is not — `--list` labels every
+part type:
+
+```
+$ python3 cistron.py --list
+PART TYPES  (55 total: 31 length-bearing, 24 position markers;
+             25 drawn with the SBOL Visual 3 glyph, 30 with one of ours)
+  cds                arrow      (SBOL)
+  ctp                arrow      (cistron)
+  operator           box        (SBOL)
+  ...
+```
+
+The SBOL developers have waived copyright on the glyphs, and the shapes
+here are drawn from the specification rather than copied from the released
+files, so this project stays MIT-licensed throughout.
+
 ---
 
 ## Themes
@@ -183,7 +216,8 @@ A theme is a **style** (geometry and ink) plus a **palette** (colour). Set
 | `lineart` `engraving` `swiss` `muted` | hollow or flat; cheap to print |
 | `watercolour` `sepia` `blossom` | pale fills, saturated outlines |
 | `gradient` | perceptually ordered, when pathway position is the message |
-| `classic` | the original look |
+| `classic` | the default — journal colours on a plain white page |
+| `spectrum` | the saturated rainbow `classic` used before 1.1 |
 
 ### Every style and palette
 
@@ -291,7 +325,7 @@ Write `auto` in a hex cell to hand a name back to the palette.
 
 ## Part types
 
-55 part types across 22 glyph shapes.
+55 part types across 27 glyph shapes.
 
 **These are not SBOL Visual glyphs.** The *vocabulary* was chosen with
 reference to [SBOL Visual](https://sbolstandard.org/visual-glyphs/), but the

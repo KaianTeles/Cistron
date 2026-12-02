@@ -7,7 +7,7 @@ authors:
     given-names: Kaian
 repository-code: "https://github.com/KaianTeles/cistron"
 license: MIT
-version: "1.0"
+version: "1.1"
 abstract: >-
   cistron draws genetic construct and cassette maps as editable SVG from an
   Excel workbook. Parts are described one row at a time; themes, labelling and

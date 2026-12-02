@@ -24,12 +24,28 @@ TEXT = (".py", ".md", ".txt", ".cff", ".yml", ".yaml", ".toml", ".cfg", ".in")
 SELF = os.path.abspath(__file__)
 
 
+def _ignored_dirs():
+    """Directory names .gitignore excludes. Without these the walk below
+    reads untracked working material - a downloaded reference pack, say -
+    and reports it as though the repository shipped it."""
+    out = set()
+    try:
+        with open(os.path.join(ROOT, ".gitignore"), encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line and not line.startswith(("#", "!", "*")):
+                    out.add(line.rstrip("/").lstrip("/"))
+    except OSError:
+        pass
+    return out
+
+
 def text_files():
     """Every tracked text file except this one - it names the forbidden
     tokens on purpose, so scanning itself would always fail."""
+    skip = {"__pycache__", ".git", ".venv", "venv", "examples"} | _ignored_dirs()
     for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in
-                   ("__pycache__", ".git", ".venv", "venv", "examples")]
+        dirs[:] = [d for d in dirs if d not in skip]
         for f in files:
             full = os.path.join(base, f)
             if f.endswith(TEXT) and os.path.abspath(full) != SELF:

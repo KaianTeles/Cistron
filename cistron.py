@@ -75,12 +75,13 @@ Rows with an empty type are skipped, so blank spacer lines are fine.
 from __future__ import annotations
 
 import collections
+import colorsys
 import math
 import os
 import re
 import sys
 
-__version__ = "1.0"
+__version__ = "1.1"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_WORKBOOK = "constructs.xlsx"
@@ -127,7 +128,7 @@ PART_TYPES = {
     # ---- transcriptional control -------------------------------------
     "promoter":      dict(glyph="spark",   size="S", scale=False, aliases=("prom", "p", "pro")),
     "enhancer":      dict(glyph="hex",     size="S", scale=True ,  aliases=("upstream_element",)),
-    "operator":      dict(glyph="hex",     size="XS", scale=True , aliases=("op", "tfbs",
+    "operator":      dict(glyph="box",     size="XS", scale=True , aliases=("op", "tfbs",
                                                                "binding_site")),
     "silencer":      dict(glyph="hex",     size="XS", scale=True , aliases=()),
     "insulator":     dict(glyph="fence",   size="XS", scale=False, aliases=("boundary",)),
@@ -144,7 +145,7 @@ PART_TYPES = {
     "ires":          dict(glyph="dome",    size="S", scale=False,  aliases=()),
     "utr5":          dict(glyph="box",     size="XS", scale=True , aliases=("5utr", "five_prime_utr")),
     "utr3":          dict(glyph="box",     size="XS", scale=True , aliases=("3utr", "three_prime_utr")),
-    "stop_codon":    dict(glyph="bar",     size="XS", scale=False, aliases=("stop", "stop_site")),
+    "stop_codon":    dict(glyph="stopsite",     size="XS", scale=False, aliases=("stop", "stop_site")),
 
     # ---- coding ------------------------------------------------------
     "cds":           dict(glyph="arrow",   size="M", scale=True ,  aliases=("gene", "orf")),
@@ -162,8 +163,8 @@ PART_TYPES = {
     "p2a":           dict(glyph="box",     size="XS", scale=True , aliases=("2a", "t2a", "e2a",
                                                                "f2a", "self_cleaving")),
     "linker":        dict(glyph="box",     size="XS", scale=True , aliases=("gs_linker",)),
-    "protease_site": dict(glyph="cut",     size="XS", scale=False, aliases=("cleavage_site", "tev")),
-    "intron":        dict(glyph="vee",     size="S", scale=True ,  aliases=()),
+    "protease_site": dict(glyph="cross",     size="XS", scale=False, aliases=("cleavage_site", "tev")),
+    "intron":        dict(glyph="intron",     size="S", scale=True ,  aliases=()),
     "exon":          dict(glyph="box",     size="S", scale=True ,  aliases=()),
 
     # ---- RNA ---------------------------------------------------------
@@ -174,7 +175,7 @@ PART_TYPES = {
     "shrna":         dict(glyph="wave",    size="XS", scale=True , aliases=("mirna", "sirna")),
     "ribozyme":      dict(glyph="stem",    size="XS", scale=False, aliases=()),
     "riboswitch":    dict(glyph="stem",    size="S", scale=False,  aliases=()),
-    "aptamer":       dict(glyph="stem",    size="XS", scale=False, aliases=()),
+    "aptamer":       dict(glyph="aptamer",    size="XS", scale=False, aliases=()),
 
     # ---- vector and assembly -----------------------------------------
     "homology_arm":  dict(glyph="box",     size="M", scale=True ,  aliases=("ha", "arm")),
@@ -184,19 +185,21 @@ PART_TYPES = {
                                                                "origin_of_replication",
                                                                "rep_origin")),
     "orit":          dict(glyph="circle_t", size="XS", scale=False, aliases=("origin_of_transfer",)),
-    "restriction_site": dict(glyph="cut",  size="XS", scale=False, aliases=("re_site", "cut_site")),
+    "restriction_site": dict(glyph="staple",  size="XS", scale=False, aliases=("re_site", "cut_site")),
     "overhang":      dict(glyph="step",    size="XS", scale=False, aliases=("sticky_end", "sticky")),
-    "scar":          dict(glyph="bar",     size="XS", scale=False, aliases=("assembly_scar",
+    "scar":          dict(glyph="scar",     size="XS", scale=False, aliases=("assembly_scar",
                                                                "junction")),
-    "spacer":        dict(glyph="box",     size="XS", scale=True , aliases=("inert_spacer",
+    # SBOL draws the inert spacer as a struck-through circle, which is a
+    # fixed mark rather than a length, so it stops being scalable here.
+    "spacer":        dict(glyph="spacer",     size="XS", scale=False, aliases=("inert_spacer",
                                                                "stuffer")),
     "mcs":           dict(glyph="bracket", size="S", scale=True ,  aliases=("polylinker",
                                                                "multiple_cloning_site")),
     "primer":        dict(glyph="chevron", size="XS", scale=False, aliases=("primer_binding_site",
                                                                "pbs")),
     "barcode":       dict(glyph="box",     size="XS", scale=True , aliases=()),
-    "engineered_region": dict(glyph="bracket", size="M", scale=True , aliases=("composite",)),
-    "locus":         dict(glyph="bracket", size="M", scale=True ,  aliases=("chromosomal_locus",
+    "engineered_region": dict(glyph="box", size="M", scale=True , aliases=("composite",)),
+    "locus":         dict(glyph="locus", size="M", scale=True ,  aliases=("chromosomal_locus",
                                                                "genomic_locus")),
 
     # ---- recombination and mobile elements ----------------------------
@@ -224,6 +227,21 @@ PART_TYPES = {
     "unspecified":   dict(glyph="dashed",  size="M", scale=True ,  aliases=("unknown", "other",
                                                                "misc")),
 }
+
+# Part types whose glyph is the shape SBOL Visual 3 defines for that
+# feature, drawn to the proportions of the reference grid. Everything
+# else is a cistron extension: the standard simply has no glyph for a
+# transit peptide, an affinity tag, a 2A peptide, an insulator and so
+# on, and collapsing all of those into "no glyph assigned" would say
+# less than drawing them. `--list` marks which is which, so nothing
+# here passes itself off as part of the standard.
+SBOL_STANDARD = {
+    "promoter", "operator", "terminator", "rbs", "cds", "marker", "reporter",
+    "ncrna", "sgrna", "shrna", "ori", "orit", "loxp", "primer", "overhang",
+    "restriction_site", "protease_site", "scar", "spacer", "intron",
+    "aptamer", "engineered_region", "locus", "stop_codon", "unspecified",
+}
+
 
 # Shapes with a usable interior can hold an inside label; the rest are too
 # thin or too irregular and fall back to an outside one.
@@ -384,13 +402,14 @@ STYLES = {
 # ============================== THEMES ====================================
 # A theme is a style + a palette, under one name.
 THEMES = {
-    "classic":     ("classic",   "spectrum"),
+    "classic":     ("classic",   "nature"),
+    "spectrum":    ("classic",   "spectrum"),
     "journal":     ("journal",   "nature"),
     "publication": ("journal",   "okabe-ito"),
     "poster":      ("bold",      "vivid"),
     "slides":      ("soft",      "tol-bright"),
     "keynote":     ("soft",      "vivid"),
-    "blueprint":   ("blueprint", "ocean"),
+    "blueprint":   ("blueprint", "tol-bright"),
     "midnight":    ("dark",      "vivid"),
     "lineart":     ("outline",   "deep"),
     "engraving":   ("outline",   "nature"),
@@ -425,12 +444,16 @@ GLYPH_RISE = {
     "stem": PROM_H + 2,
     "lollipop": PROM_H + 4,
     "dome": H * 0.55,
+    "cross": PROM_H + 2,
+    "stopsite": PROM_H + 4,
+    "aptamer": PROM_H + 4,
 }
 RISER_GLYPHS = set(GLYPH_RISE)
 
 # Glyphs drawn as strokes rather than filled areas: they need more contrast
 # against the page than a solid shape does.
-LINE_GLYPHS = {"cut", "chevron", "wave", "fence", "vee", "step", "bracket"}
+LINE_GLYPHS = {"cut", "chevron", "wave", "fence", "vee", "step", "bracket",
+               "scar", "cross", "staple", "locus"}
 
 # Glyphs that can actually show which way a part points. `dir = rev` on
 # anything else has nothing to flip, so it is reported rather than dropped
@@ -481,7 +504,8 @@ def is_scalable(p):
 
 # Glyphs whose geometry survives being stretched horizontally.
 STRETCHABLE_GLYPHS = {"box", "arrow", "tag", "repeat", "bracket", "wave",
-                      "hex", "vee", "step", "fence", "dashed", "bar", "chevron"}
+                      "hex", "vee", "step", "fence", "dashed", "bar", "chevron",
+                      "scar", "intron", "locus"}
 
 
 def _check_registry():
@@ -525,6 +549,14 @@ def luminance(c):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def saturate(c, f):
+    """Scale chroma, leaving hue and lightness alone. Used to give a pale
+    tint back the colour that mixing it into the page took out."""
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in _rgb(c)))
+    return _hex(tuple(v * 255 for v in
+                      colorsys.hls_to_rgb(h, l, max(0.0, min(1.0, s * f)))))
+
+
 def resolve_style(name):
     st = dict(STYLES["classic"])
     if name:
@@ -537,7 +569,7 @@ def resolve_style(name):
 
 def resolve_theme(settings):
     """theme sets both; explicit style/palette override it."""
-    style_name, palette_name = "classic", "spectrum"
+    style_name, palette_name = "classic", "nature"
     theme = str(settings.get("theme") or "").strip().lower()
     if theme:
         if theme not in THEMES:
@@ -1167,12 +1199,23 @@ def contrast(color, bg, need=0.30):
     """Push a colour away from the background until it is actually visible.
     Without this, a pale palette on white (or a dark one on a dark theme)
     renders as a blank glyph - which is how 'watercolour' and 'print' used
-    to come out."""
+    to come out.
+
+    The move is made in lightness only, so the hue and the saturation that
+    tell two parts apart survive it. Mixing towards white or black instead
+    (what this used to do) desaturates as it goes, and a dark palette on a
+    dark page ended up as a dozen near-white outlines that no longer named
+    anything - 'blueprint' and 'lineart' both failed that way."""
     lb = luminance(bg)
-    for _ in range(14):
+    up = lb <= 0.5                      # lighten on a dark page, else darken
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in _rgb(color)))
+    for _ in range(24):
         if abs(luminance(color) - lb) >= need:
             break
-        color = darken(color, 0.86) if lb > 0.5 else mix(color, "#FFFFFF", 0.14)
+        l = min(1.0, l + 0.045) if up else max(0.0, l - 0.045)
+        if (up and l >= 1.0) or (not up and l <= 0.0):
+            break
+        color = _hex(tuple(v * 255 for v in colorsys.hls_to_rgb(h, l, s)))
     return color
 
 
@@ -1183,7 +1226,11 @@ def ink(color, st):
     if st["fill"] == "solid":
         fill = contrast(color, bg, 0.10)
     elif st["fill"] == "tint":
-        fill = mix(contrast(color, bg, 0.22), bg, 0.58)
+        # A tint has to stay a pale wash and still say which part it is.
+        # Mixing 58% into the page took most palettes below the point where
+        # two tints could be told apart ('sepia' and 'watercolour' both
+        # collapsed); pull back the mix and put the lost chroma back.
+        fill = saturate(mix(contrast(color, bg, 0.22), bg, 0.40), 1.35)
     else:                                   # hollow
         fill = bg
     s = st["stroke"]
@@ -1250,11 +1297,19 @@ def _loxp(x, cy, w, color, st, direction):
 
 
 def _dome(x, cy, w, color, st):
-    """Half circle sitting on the backbone - ribosome entry site, Kozak, IRES."""
-    r = min(w, H * st["h"] * 1.1) / 2
+    """Ribosome Entry Site (SBOL Visual 3): a half-round rectangle.
+
+    The standard draws it as a body-height shape with short straight
+    sides and a domed top, not as a plain semicircle sitting on the
+    backbone, so the straight quarter is kept here."""
+    h = H * st["h"]
+    bot, top = cy + h / 2, cy - h / 2
+    side = h * 0.25                       # 5 of the 20-unit band
     cx = x + w / 2
+    r = w / 2
     f, so, sw = ink(color, st)
-    d = (f'M {cx-r:.1f},{cy:.1f} A {r:.1f},{r:.1f} 0 0 1 {cx+r:.1f},{cy:.1f} Z')
+    d = (f'M {cx-r:.1f},{bot:.1f} H {cx+r:.1f} V {bot-side:.1f} '
+         f'C {cx+r:.1f},{top:.1f} {cx-r:.1f},{top:.1f} {cx-r:.1f},{bot-side:.1f} Z')
     return f'<path d="{d}" fill="{f}" {_sattr(so, sw)}/>'
 
 
@@ -1284,14 +1339,15 @@ def _cut(x, cy, w, color, st):
 
 
 def _chevron(x, cy, w, color, st, direction):
-    """Primer binding site: a thin half arrow along the backbone."""
+    """Primer Binding Site (SBOL Visual 3): a rule along the backbone
+    closed by a single barb, the open half-arrow of the standard."""
     c = contrast(color, st["bg"], 0.30)
     lw = max(st["_sw"], 1.2)
-    y = cy - H * st["h"] * 0.22
+    b = H * st["h"] * 0.35                 # the barb drops 7 of 20
     if direction == "rev":
-        d = (f'M {x+w:.1f},{y:.1f} H {x:.1f} m 6,-4 l -6,4 l 6,4')
+        d = f'M {x+w:.1f},{cy:.1f} H {x:.1f} l 10,-{b:.1f}'
     else:
-        d = (f'M {x:.1f},{y:.1f} H {x+w:.1f} m -6,-4 l 6,4 l -6,4')
+        d = f'M {x:.1f},{cy:.1f} H {x+w:.1f} l -10,-{b:.1f}'
     return (f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{lw:.1f}" '
             f'stroke-linejoin="round" stroke-linecap="round"/>')
 
@@ -1378,17 +1434,22 @@ def _vee(x, cy, w, color, st):
 
 
 def _step(x, cy, w, color, st, direction):
-    """Overhang / sticky end: offset strands."""
+    """Overhang (SBOL Visual 3): two strands, one of them half length.
+
+    Five prime keeps the full top strand and a right-hand bottom strand;
+    three prime mirrors it. The strands sit 4 of the 20-unit band either
+    side of the backbone."""
     c = contrast(color, st["bg"], 0.30)
     lw = max(st["_sw"] + 0.4, 1.6)
-    g = H * st["h"] * 0.18
+    g = H * st["h"] * 0.20
     if direction == "rev":
-        # the mirror of the forward glyph about the slot centre: the
-        # full strand swaps sides. Shortening both strands drew a
-        # gapped duplex, a different thing from a flipped sticky end.
-        d = f'M {x:.1f},{cy-g:.1f} H {x+w:.1f} M {x+w*0.4:.1f},{cy+g:.1f} H {x+w:.1f}'
+        # three prime: the short strand is the left half. The mirror of
+        # the forward glyph about the slot centre - shortening both
+        # strands drew a gapped duplex, a different thing entirely.
+        d = f'M {x:.1f},{cy-g:.1f} H {x+w:.1f} M {x:.1f},{cy+g:.1f} H {x+w*0.5:.1f}'
     else:
-        d = f'M {x:.1f},{cy-g:.1f} H {x+w:.1f} M {x:.1f},{cy+g:.1f} H {x+w*0.6:.1f}'
+        # five prime: the short strand is the right half
+        d = f'M {x:.1f},{cy-g:.1f} H {x+w:.1f} M {x+w*0.5:.1f},{cy+g:.1f} H {x+w:.1f}'
     return (f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{lw:.1f}" '
             f'stroke-linecap="round"/>')
 
@@ -1432,20 +1493,140 @@ def _dashed(x, cy, w, color, st):
             f'stroke-dasharray="4 3"/>')
 
 
+# ------------------- further SBOL Visual 3 glyphs -------------------
+# The reference drawings put every glyph on a 45x45 grid with the
+# backbone at y = 22.5 and a 20-unit body band. Those ratios are what is
+# reproduced below, against this drawing's own body height and slot
+# width, so a glyph keeps the standard's proportions at any figure size.
+# The shapes are redrawn from the specification rather than copied in:
+# the SBOL developers have waived copyright on the glyphs, so this stays
+# compatible with an MIT-licensed tool either way.
+
+def _scar(x, cy, w, color, st):
+    """Assembly Scar: two rules straddling the backbone."""
+    c = contrast(color, st["bg"], 0.30)
+    lw = max(st["_sw"] + 0.4, 1.5)
+    o = H * st["h"] * 0.20                     # 4 either side of 20
+    return (f'<path d="M {x:.1f},{cy-o:.1f} H {x+w:.1f} M {x:.1f},{cy+o:.1f} '
+            f'H {x+w:.1f}" fill="none" stroke="{c}" stroke-width="{lw:.1f}" '
+            f'stroke-linecap="round"/>')
+
+
+def _spacer(x, cy, w, color, st):
+    """Inert DNA Spacer: a circle struck through."""
+    r = min(w, H * st["h"] * 1.2) / 2
+    cx = x + w / 2
+    f, so, sw = ink(color, st)
+    c = so if so != "none" else contrast(color, st["bg"], 0.30)
+    k = r * 0.705                              # the X meets the rim
+    return (f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="{f}" '
+            f'{_sattr(c, max(sw, 1.0))}/>'
+            f'<path d="M {cx-k:.1f},{cy-k:.1f} L {cx+k:.1f},{cy+k:.1f} '
+            f'M {cx-k:.1f},{cy+k:.1f} L {cx+k:.1f},{cy-k:.1f}" fill="none" '
+            f'stroke="{c}" stroke-width="{max(sw, 1.0):.1f}"/>')
+
+
+def _nuclease(x, cy, w, color, st):
+    """Cleavage Site: the crossed pair above a stem through the backbone."""
+    c = contrast(color, st["bg"], 0.30)
+    lw = max(st["_sw"], 1.3)
+    rise = GLYPH_RISE["cross"] * st["h"]
+    k = min(w, 16) / 2
+    top = cy - rise
+    return (f'<path d="M {x+w/2:.1f},{cy + H*st["h"]*0.38:.1f} V {top+k:.1f} '
+            f'M {x+w/2-k:.1f},{top:.1f} L {x+w/2+k:.1f},{top+2*k:.1f} '
+            f'M {x+w/2+k:.1f},{top:.1f} L {x+w/2-k:.1f},{top+2*k:.1f}" '
+            f'fill="none" stroke="{c}" stroke-width="{lw:.1f}" '
+            f'stroke-linecap="round"/>')
+
+
+def _blunt_cut(x, cy, w, color, st):
+    """Blunt Restriction Site: two staples facing across the cut."""
+    c = contrast(color, st["bg"], 0.30)
+    lw = max(st["_sw"], 1.3)
+    h = H * st["h"] / 2
+    cx = x + w / 2
+    a = min(w * 0.22, 4.0)
+    return (f'<path d="M {cx-a-3:.1f},{cy-h:.1f} H {cx-3:.1f} V {cy+h:.1f} '
+            f'H {cx-a-3:.1f} M {cx+a+3:.1f},{cy-h:.1f} H {cx+3:.1f} '
+            f'V {cy+h:.1f} H {cx+a+3:.1f}" fill="none" stroke="{c}" '
+            f'stroke-width="{lw:.1f}" stroke-linejoin="round"/>')
+
+
+def _stop_site(x, cy, w, color, st):
+    """Stop Site: a head on a stem that crosses the backbone."""
+    rise = GLYPH_RISE["stopsite"] * st["h"]
+    cx = x + w / 2
+    r = min(w, 15) / 2.2
+    f, so, sw = ink(color, st)
+    c = so if so != "none" else contrast(color, st["bg"], 0.30)
+    return (f'<path d="M {cx:.1f},{cy + H*st["h"]*0.38:.1f} V {cy-rise+r:.1f}" '
+            f'fill="none" stroke="{c}" stroke-width="{max(sw, 1.3):.1f}"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy-rise+r:.1f}" r="{r:.1f}" '
+            f'fill="{f}" {_sattr(c, max(sw, 1.0))}/>')
+
+
+def _intron(x, cy, w, color, st):
+    """Intron: the two flanking exons, notched towards the gap."""
+    h = H * st["h"]
+    top, bot = cy - h / 2, cy + h / 2
+    f, so, sw = ink(color, st)
+    k = min(w * 0.18, 7.0)                     # depth of the notch
+    seg = max(w * 0.34, 6.0)
+    r = x + w
+    left = (f'M {x:.1f},{top:.1f} H {x+seg:.1f} L {x+seg-k:.1f},{cy:.1f} '
+            f'L {x+seg:.1f},{bot:.1f} H {x:.1f} Z')
+    right = (f'M {r:.1f},{top:.1f} H {r-seg:.1f} L {r-seg+k:.1f},{cy:.1f} '
+             f'L {r-seg:.1f},{bot:.1f} H {r:.1f} Z')
+    a = _sattr(so, sw, ' stroke-linejoin="round"')
+    return (f'<path d="{left}" fill="{f}" {a}/>'
+            f'<path d="{right}" fill="{f}" {a}/>')
+
+
+def _locus(x, cy, w, color, st):
+    """Chromosomal Locus: the standard's shallow double bend."""
+    c = contrast(color, st["bg"], 0.30)
+    lw = max(st["_sw"] + 0.4, 1.5)
+    a = H * st["h"] * 0.30
+    q = w / 4
+    return (f'<path d="M {x:.1f},{cy-a:.1f} C {x+q:.1f},{cy-a:.1f} '
+            f'{x+q:.1f},{cy:.1f} {x+w/2:.1f},{cy:.1f} '
+            f'C {x+3*q:.1f},{cy:.1f} {x+3*q:.1f},{cy+a:.1f} {x+w:.1f},{cy+a:.1f}" '
+            f'fill="none" stroke="{c}" stroke-width="{lw:.1f}" '
+            f'stroke-linecap="round"/>')
+
+
+def _aptamer(x, cy, w, color, st):
+    """Aptamer: a stem that leans into a bound head."""
+    rise = GLYPH_RISE["aptamer"] * st["h"]
+    cx = x + w / 2
+    r = min(w, 13) / 2.2
+    f, so, sw = ink(color, st)
+    c = so if so != "none" else contrast(color, st["bg"], 0.30)
+    kx, ky = cx + r * 1.5, cy - rise + r
+    return (f'<path d="M {cx:.1f},{cy:.1f} V {cy-rise+r*2.6:.1f} '
+            f'Q {cx:.1f},{ky+r:.1f} {kx-r:.1f},{ky+r*0.5:.1f}" fill="none" '
+            f'stroke="{c}" stroke-width="{max(sw, 1.3):.1f}" '
+            f'stroke-linecap="round"/>'
+            f'<circle cx="{kx:.1f}" cy="{ky:.1f}" r="{r:.1f}" fill="{f}" '
+            f'{_sattr(c, max(sw, 1.0))}/>')
+
+
 def _promoter(x, cy, color, direction, st):
     ph = PROM_H * st["h"]
     yu = cy - ph
     lw = st["_sw"] + 1 if st["_sw"] > 0 else 1.8
+    # SBOL Visual 3 closes the promoter with an open chevron, not a
+    # filled triangle, so the head is stroked like the stem it ends.
+    cap = f'fill="none" stroke="{color}" stroke-width="{lw}" stroke-linecap="round" stroke-linejoin="round"'
     if direction == "rev":
-        line = (f'<path d="M {x+PROM_W:.1f},{cy:.1f} V {yu:.1f} H {x+6:.1f}" fill="none" '
-                f'stroke="{color}" stroke-width="{lw}"/>')
-        head = (f'<path d="M {x+6:.1f},{yu-5:.1f} L {x-2:.1f},{yu:.1f} '
-                f'L {x+6:.1f},{yu+5:.1f} Z" fill="{color}"/>')
+        line = (f'<path d="M {x+PROM_W:.1f},{cy:.1f} V {yu:.1f} H {x+1:.1f}" {cap}/>')
+        head = (f'<path d="M {x+8:.1f},{yu-5.5:.1f} L {x+1:.1f},{yu:.1f} '
+                f'L {x+8:.1f},{yu+5.5:.1f}" {cap}/>')
     else:
-        line = (f'<path d="M {x:.1f},{cy:.1f} V {yu:.1f} H {x+PROM_W-6:.1f}" fill="none" '
-                f'stroke="{color}" stroke-width="{lw}"/>')
-        head = (f'<path d="M {x+PROM_W-6:.1f},{yu-5:.1f} L {x+PROM_W+2:.1f},{yu:.1f} '
-                f'L {x+PROM_W-6:.1f},{yu+5:.1f} Z" fill="{color}"/>')
+        line = (f'<path d="M {x:.1f},{cy:.1f} V {yu:.1f} H {x+PROM_W-1:.1f}" {cap}/>')
+        head = (f'<path d="M {x+PROM_W-8:.1f},{yu-5.5:.1f} L {x+PROM_W-1:.1f},{yu:.1f} '
+                f'L {x+PROM_W-8:.1f},{yu+5.5:.1f}" {cap}/>')
     return line + head
 
 
@@ -1513,6 +1694,14 @@ def draw_part(p, x, cy, resolved, st, w=None, mode="none", px=11.0,
         "repeat":   lambda: _repeat(x, cy, w, c, st, d),
         "bracket":  lambda: _bracket(x, cy, w, c, st),
         "dashed":   lambda: _dashed(x, cy, w, c, st),
+        "scar":     lambda: _scar(x, cy, w, c, st),
+        "spacer":   lambda: _spacer(x, cy, w, c, st),
+        "cross":    lambda: _nuclease(x, cy, w, c, st),
+        "staple":   lambda: _blunt_cut(x, cy, w, c, st),
+        "stopsite": lambda: _stop_site(x, cy, w, c, st),
+        "intron":   lambda: _intron(x, cy, w, c, st),
+        "locus":    lambda: _locus(x, cy, w, c, st),
+        "aptamer":  lambda: _aptamer(x, cy, w, c, st),
     }.get(g, lambda: _box(x, cy, w, c, st))
     out = draw()
     if shadow:
@@ -2793,12 +2982,18 @@ def print_catalogue():
     for p in sorted(PALETTES):
         print(f"  {p:<12} {len(PALETTES[p]):2} colours")
     nsc = sum(1 for v in PART_TYPES.values() if v.get("scale", True))
+    nsb = sum(1 for t in PART_TYPES if t in SBOL_STANDARD)
     print(f"\nPART TYPES  ({len(PART_TYPES)} total: {nsc} length-bearing, "
-          f"{len(PART_TYPES)-nsc} position markers)")
+          f"{len(PART_TYPES)-nsc} position markers;\n"
+          f"             {nsb} drawn with the SBOL Visual 3 glyph, "
+          f"{len(PART_TYPES)-nsb} with one of ours)")
     for t in sorted(PART_TYPES):
         spec = PART_TYPES[t]
-        tag = "" if spec.get("scale", True) else "  (fixed width)"
-        print(f"  {t:<18} {spec['glyph']:<9}{tag}")
+        bits = []
+        if not spec.get("scale", True):
+            bits.append("fixed width")
+        bits.append("SBOL" if t in SBOL_STANDARD else "cistron")
+        print(f"  {t:<18} {spec['glyph']:<9}  ({', '.join(bits)})")
     print("\nA theme sets style + palette together; set `style` or `palette`")
     print("on their own to mix. Colour is automatic and follows the label -")
     print("pin a name in the colors sheet to override one, or set")

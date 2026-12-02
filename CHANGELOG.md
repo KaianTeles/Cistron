@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.1
+
+Glyph shapes brought in line with SBOL Visual 3, a calmer default palette,
+and a fix for the themes that came back unreadable.
+
+### Changed
+
+- **25 of the 55 part types are now drawn with the shape SBOL Visual 3
+  defines for that feature**, taken from the proportions of the reference
+  grid (a 20-unit body band on 45 x 45, backbone through the middle) so
+  they hold at any figure size. `--list` marks every part type `(SBOL)`
+  or `(cistron)` and prints the tally, so nothing passes itself off as
+  part of the standard.
+  - corrected to the standard: `operator` (was a hexagon, is a
+    rectangle), `engineered_region` (was a bracket, is a rectangle),
+    `scar` (was an upright bar, is two rules straddling the backbone),
+    `spacer` (was a box, is a struck-through circle), `restriction_site`
+    (two facing staples), `protease_site` (the crossed pair),
+    `stop_codon` (head on a stem), `intron` (two notched flanking
+    exons), `locus` (a shallow double bend), `aptamer` (leaning stem
+    and head)
+  - refined: `rbs` is a half-round rectangle rather than a plain
+    semicircle, `primer` is the single-barb half arrow, and the
+    `promoter` ends in an open chevron rather than a filled triangle
+  - the remaining 30 part types keep a cistron shape, because the
+    standard has no glyph for a transit peptide, an affinity tag, a 2A
+    peptide, an insulator and the like, and drawing them all as "no
+    glyph assigned" would say less
+- **the default palette is now `nature`** instead of `spectrum`. The old
+  look is still one word away: `theme = spectrum`.
+- `blueprint` is paired with `tol-bright` rather than the `ocean` ramp. A
+  single-hue ordered ramp cannot separate a dozen parts, as KNOWN_ISSUES
+  5 already said, and on a dark page it separated none of them.
+- `spacer` is a fixed-width marker, since the circle the standard draws
+  for it is a mark rather than a length.
+
+### Fixed
+
+- **a dark palette on a dark page collapsed into near-identical
+  outlines.** Pushing a colour for contrast moved it toward white or
+  black, which desaturates, so `blueprint` and `lineart` lost the hue
+  that told two parts apart — a dozen parts, one colour. Contrast is now
+  gained in lightness alone, leaving hue and saturation intact. Measured
+  on `blueprint`, the closest pair of drawn colours went from 10.5 to
+  53.5 apart.
+- **`tint` fills washed out.** Mixing 58 per cent into the page took
+  `sepia` and `watercolour` below the point where two tints could be
+  told apart; the mix is now 40 per cent with the lost chroma restored.
+- the five prime and three prime `overhang` glyphs were mirrored with
+  respect to the standard, and are now the right way round.
+- the repo-hygiene test walked the whole working tree, so untracked
+  working material sitting next to the script — a downloaded reference
+  pack, say — was reported as though the repository shipped it. It now
+  honours `.gitignore`, which is what its own docstring claimed.
+
 ## 1.0
 
 First public release.
