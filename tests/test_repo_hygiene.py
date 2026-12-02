@@ -6,6 +6,7 @@ to publish unpublished research by accident - it is a real file people edit
 in place. These checks assert the shipped data is the demo data, and that no
 machine-specific path or address made it into the tree.
 """
+import fnmatch
 import os
 import re
 import sys
@@ -33,11 +34,16 @@ def _ignored_dirs():
         with open(os.path.join(ROOT, ".gitignore"), encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
-                if line and not line.startswith(("#", "!", "*")):
+                if line and not line.startswith(("#", "!")):
                     out.add(line.rstrip("/").lstrip("/"))
     except OSError:
         pass
     return out
+
+
+def _skipped(name, patterns):
+    """A .gitignore entry may be a glob (cistron-*/), so match as one."""
+    return any(fnmatch.fnmatch(name, pat) for pat in patterns)
 
 
 def text_files():
@@ -45,7 +51,7 @@ def text_files():
     tokens on purpose, so scanning itself would always fail."""
     skip = {"__pycache__", ".git", ".venv", "venv", "examples"} | _ignored_dirs()
     for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in skip]
+        dirs[:] = [d for d in dirs if not _skipped(d, skip)]
         for f in files:
             full = os.path.join(base, f)
             if f.endswith(TEXT) and os.path.abspath(full) != SELF:
@@ -97,8 +103,9 @@ else:
 
 # -------------------------------------------------------- no stray artefacts
 junk = []
+_junk_skip = {"__pycache__", ".git"} | _ignored_dirs()
 for base, dirs, files in os.walk(ROOT):
-    dirs[:] = [d for d in dirs if d not in ("__pycache__", ".git")]
+    dirs[:] = [d for d in dirs if not _skipped(d, _junk_skip)]
     for f in files:
         if f.startswith("~$") or f == ".DS_Store" or f.endswith(".pyc"):
             junk.append(os.path.relpath(os.path.join(base, f), ROOT))
