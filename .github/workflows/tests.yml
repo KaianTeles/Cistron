@@ -6,13 +6,22 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # 3.8 is the floor the README claims; the f-string rules differ
         # before 3.12, which is exactly what this matrix is here to catch.
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+        # ubuntu-latest stopped shipping 3.8 and 3.9 once they went end of
+        # life, and setup-python fails before a single test runs, so those
+        # two are pinned to 22.04, which still provides them.
+        include:
+          - {python-version: "3.8",  os: ubuntu-22.04}
+          - {python-version: "3.9",  os: ubuntu-22.04}
+          - {python-version: "3.10", os: ubuntu-latest}
+          - {python-version: "3.11", os: ubuntu-latest}
+          - {python-version: "3.12", os: ubuntu-latest}
+          - {python-version: "3.13", os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
