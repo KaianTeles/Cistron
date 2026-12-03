@@ -21,8 +21,12 @@ construct_*.svg
 # SBOL Visual reference glyphs (not part of this project)
 SBOL-visual-master/
 
+# a release zip, and the copy of the project unpacked out of one
+cistron-*/
+cistron-*.zip
+
+# session history from other tools that happen to run in this folder
+.Rhistory
+
 # your own working workbook - never published
 my_constructs.xlsx
-
-# a release zip unpacked next to the script, not a second copy of the project
-cistron-*/
