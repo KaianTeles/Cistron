@@ -254,6 +254,8 @@ so it drops into a column or a slide at the size you meant.
 | `label_pt` | label size, before any scaling |
 | `anchor_side` | `right` or `left` — which end rows of different lengths line up on |
 | `export_each` / `export_width_cm` / `export_prefix` | also write one file per construct, at their own width, named `<prefix>-<cassette>.svg` |
+| `export_dpi` | resolution for `.png` and `.tif`, in real dots per inch (default 600). A 16 cm figure at 600 is 3780 px across |
+| `background` | `theme` keeps the style's own page, `white` makes it pure white, `none` paints nothing so the figure takes the colour it is placed on. Several styles use a near-white page, which shows as a mismatch once figures are pasted side by side onto a slide; `white` or `none` removes it |
 
 And the fine adjustments, which most figures never need:
 

@@ -485,8 +485,10 @@ for _n in _ast.walk(_ast.parse(open(os.path.join(ROOT, "cistron.py"),
         _core |= {a.name.split(".")[0] for a in _n.names}
     elif isinstance(_n, _ast.ImportFrom) and _n.level == 0 and _n.module:
         _core.add(_n.module.split(".")[0])
-check(_core - _std <= {"openpyxl", "cairosvg"},
-      "the tool itself imports nothing beyond openpyxl and cairosvg",
+# cairosvg and PIL are imported inside the export branch only: drawing an
+# SVG, which is what the tool does by default, still needs openpyxl alone.
+check(_core - _std <= {"openpyxl", "cairosvg", "PIL"},
+      "the tool itself imports nothing beyond openpyxl, cairosvg and pillow",
       ", ".join(sorted(_core - _std)))
 
 # ------------------------------------------------- the CLI takes one job

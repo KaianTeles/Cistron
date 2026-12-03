@@ -9,6 +9,10 @@ openpyxl>=3.0
 # settings sheet. Without it, asking for one says so and keeps the SVG.
 #   pip install cairosvg
 
+# Write .tif, the form most journals ask for, at `export_dpi` (default
+# 600) dots per inch. Needs pillow as well as cairosvg.
+#   pip install cairosvg pillow
+
 # Rebuild the gallery images in the README (examples/make_gallery.py).
 #   pip install cairosvg pillow
 

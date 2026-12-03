@@ -5,6 +5,30 @@
 Glyph shapes brought in line with SBOL Visual 3, a calmer default palette,
 and a fix for the themes that came back unreadable.
 
+### Added
+
+- **`background`.** `theme` (the default) keeps the style's own page,
+  `white` makes it exactly white, `none` paints no background at all so
+  the figure takes the colour of whatever it is placed on. Several
+  styles use a near-white page - `#FCFCFD` and the like - chosen to sit
+  kindly under their glyphs, and that difference is invisible until two
+  figures are pasted side by side onto one slide, where one of them has
+  a faintly grey panel behind it. The contrast calculations follow the
+  setting, so asking for white does not leave a dark theme's glyphs
+  computed against a dark page.
+- **`.tif` output, and `export_dpi`.** Give `outfile` a name ending in
+  `.tif` and the figure is written as a TIFF, flattened onto white with
+  no alpha channel and LZW compressed, which is the form most journals
+  ask for. `export_dpi` (default 600) sets the resolution of `.png` and
+  `.tif` in real dots per inch rather than an arbitrary multiplier: a
+  16 cm figure at 600 dpi is 3780 px across. Needs `pillow` alongside
+  `cairosvg`.
+  Rasterising here rather than in a vector editor is deliberate. An
+  editor's bitmap export goes through that editor's own renderer, and a
+  figure that is right on screen can still come out of one with its
+  filled shapes missing; writing the bitmap from the SVG means the same
+  renderer every time.
+
 ### Changed
 
 - **25 of the 55 part types are now drawn with the shape SBOL Visual 3
@@ -50,6 +74,19 @@ and a fix for the themes that came back unreadable.
   told apart; the mix is now 40 per cent with the lost chroma restored.
 - the five prime and three prime `overhang` glyphs were mirrored with
   respect to the standard, and are now the right way round.
+- **a figure from a shadowed theme opened with every part missing.** The
+  soft styles - `slides`, `keynote`, `blossom` - put a drop shadow behind
+  each glyph by wrapping it in a filtered group. A renderer that would
+  not resolve that filter dropped the group whole, so the figure arrived
+  with its backbones and labels intact and not one part drawn, on screen
+  and in exported bitmaps alike. **No theme emits an SVG filter any
+  more**, and a test now fails if one ever does.
+  Rewriting the filter in older primitives was tried first and is not
+  enough: a filter is the one SVG feature renderers genuinely disagree
+  on, and a drawing meant to survive an editor, a print RIP and a
+  journal's conversion pipeline should not depend on one for its
+  contents to appear. The soft styles keep their rounded corners, pale
+  page and fine outlines; they have lost only the shadow.
 - the repo-hygiene test walked the whole working tree, so untracked
   working material sitting next to the script — a downloaded reference
   pack, say — was reported as though the repository shipped it. It now

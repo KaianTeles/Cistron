@@ -92,6 +92,7 @@ SETTINGS = {
     "theme": "",                  # one word; sets style + palette at once
     "style": "",                  # override just the geometry/ink
     "palette": "",                # override just the colours
+    "background": "theme",        # theme | white | none (transparent)
     "palette_mode": "auto",       # auto = pins win, rest automatic | theme = palette wins everywhere
     "labels": "none",             # none | inside | outside | below
     "label_repeat": "all",        # all | once (first time in the figure) | row
@@ -110,6 +111,7 @@ SETTINGS = {
     "export_each": False,
     "export_prefix": "construct",
     "export_width_cm": 8.0,
+    "export_dpi": 600.0,          # resolution for .png / .tif
 }
 
 # ============================ PART TYPES ==================================
@@ -355,47 +357,46 @@ PALETTES = {
 #   text      legend text colour
 #   font      font stack
 #   h         glyph height multiplier
-#   shadow    soft drop shadow behind each glyph
 STYLES = {
     "classic": dict(bg="#FFFFFF", stroke="#1b2a33", stroke_w=1.0, fill="solid",
                     rx=3, dash="5 4", bb_w=1.0, bb="#1b2a33", text="#222222",
-                    font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                    font="Helvetica, Arial, sans-serif", h=1.0),
 
     "flat": dict(bg="#FFFFFF", stroke=None, stroke_w=0.0, fill="solid",
                  rx=2, dash=None, bb_w=0.5, bb="#B4BCC2", text="#2B3238",
-                 font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                 font="Helvetica, Arial, sans-serif", h=1.0),
 
     "outline": dict(bg="#FFFFFF", stroke="auto", stroke_w=1.15, fill="hollow",
                     rx=2, dash="4 3", bb_w=0.6, bb="#6B7278", text="#2B3238",
-                    font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                    font="Helvetica, Arial, sans-serif", h=1.0),
 
     "tint": dict(bg="#FFFFFF", stroke="auto", stroke_w=1.1, fill="tint",
                  rx=4, dash="4 3", bb_w=0.6, bb="#9AA3A8", text="#2B3238",
-                 font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                 font="Helvetica, Arial, sans-serif", h=1.0),
 
     "soft": dict(bg="#FCFCFD", stroke="auto", stroke_w=0.8, fill="solid",
                  rx=8, dash=None, bb_w=0.7, bb="#C9CCCE", text="#3A4046",
-                 font="Helvetica, Arial, sans-serif", h=1.05, shadow=True),
+                 font="Helvetica, Arial, sans-serif", h=1.05),
 
     "bold": dict(bg="#FFFFFF", stroke="#101417", stroke_w=2.0, fill="solid",
                  rx=2, dash="7 4", bb_w=1.6, bb="#101417", text="#101417",
-                 font="Helvetica, Arial, sans-serif", h=1.15, shadow=False),
+                 font="Helvetica, Arial, sans-serif", h=1.15),
 
     "minimal": dict(bg="#FFFFFF", stroke="auto", stroke_w=0.5, fill="solid",
                     rx=1, dash=None, bb_w=0.35, bb="#C9CCCE", text="#55595E",
-                    font="Helvetica, Arial, sans-serif", h=0.8, shadow=False),
+                    font="Helvetica, Arial, sans-serif", h=0.8),
 
     "journal": dict(bg="#FFFFFF", stroke="#2B3238", stroke_w=0.7, fill="solid",
                     rx=1.5, dash="3 2.5", bb_w=0.55, bb="#2B3238", text="#1A1D20",
-                    font="Helvetica, Arial, sans-serif", h=0.9, shadow=False),
+                    font="Helvetica, Arial, sans-serif", h=0.9),
 
     "blueprint": dict(bg="#10273A", stroke="auto", stroke_w=1.0, fill="hollow",
                       rx=2, dash="5 4", bb_w=0.8, bb="#4E7FA3", text="#DCE9F2",
-                      font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                      font="Helvetica, Arial, sans-serif", h=1.0),
 
     "dark": dict(bg="#15181B", stroke="#2B3238", stroke_w=1.2, fill="solid",
                  rx=3, dash="5 4", bb_w=1.0, bb="#555E66", text="#E6E9EB",
-                 font="Helvetica, Arial, sans-serif", h=1.0, shadow=False),
+                 font="Helvetica, Arial, sans-serif", h=1.0),
 }
 
 
@@ -460,6 +461,7 @@ LINE_GLYPHS = {"cut", "chevron", "wave", "fence", "vee", "step", "bracket",
 # in silence - the same bargain as `size` on a position marker.
 DIRECTIONAL_GLYPHS = {"arrow", "tri", "spark", "chevron", "step", "repeat"}
 PT_PER_CM = 28.3465
+
 
 def _build_aliases():
     """Alias -> canonical type. A clash would silently route a part to the
@@ -581,7 +583,27 @@ def resolve_theme(settings):
         palette_name = str(settings["palette"]).strip().lower()
     if palette_name not in PALETTES:
         raise SystemExit(f"Unknown palette {palette_name!r}. Known: {', '.join(sorted(PALETTES))}")
-    return resolve_style(style_name), list(PALETTES[palette_name]), style_name, palette_name
+    st = resolve_style(style_name)
+
+    # `background` decides what sits behind the drawing. A style's own
+    # page is often a near-white (#FCFCFD and the like) chosen to sit
+    # kindly under its glyphs, which is a difference you see the moment
+    # several figures are pasted onto one slide. `white` makes it exactly
+    # white, `none` paints nothing at all so the figure takes the colour
+    # of whatever it is placed on. The contrast calculations follow the
+    # change, so switching to white does not leave a dark theme's glyphs
+    # computed against a dark page.
+    bg = str(settings.get("background") or "theme").strip().lower()
+    if bg in ("theme", ""):
+        pass
+    elif bg == "white":
+        st["bg"] = "#FFFFFF"
+    elif bg in ("none", "transparent"):
+        st["_no_bg"] = True
+    else:
+        raise SystemExit(
+            f"background must be theme, white or none, not {bg!r}.")
+    return st, list(PALETTES[palette_name]), style_name, palette_name
 
 
 # --------------------------- workbook loading ----------------------------
@@ -632,6 +654,7 @@ def _sheet_rows(ws, expect=()):
 
 
 TEXT_SETTINGS = ("outfile", "anchor_side", "export_prefix", "theme", "style",
+                 "background",
                  "palette", "palette_mode", "labels", "show_legend",
                  "label_repeat", "row_titles")
 
@@ -706,6 +729,7 @@ def load_workbook_config(path):
             "The per-cassette files are written beside the workbook.")
     for k in ("figure_width_cm", "figure_height_cm", "export_width_cm",
               "label_pt", "cassette_spacing", "min_font_pt", "min_label_pt",
+              "export_dpi",
               "line_thickness", "backbone_thickness"):
         v = settings.get(k)
         if v is not None and not math.isfinite(v):
@@ -1670,7 +1694,6 @@ def draw_part(p, x, cy, resolved, st, w=None, mode="none", px=11.0,
         c = contrast(c, st["bg"], 0.30)      # thin strokes need more separation
     if w is None:
         w = part_width(p, mode, px)
-    shadow = ' filter="url(#soft)"' if st.get("shadow") else ""
     draw = {
         "box":      lambda: _box(x, cy, w, c, st),
         "arrow":    lambda: _cds(x, cy, w, c, d, st),
@@ -1704,8 +1727,6 @@ def draw_part(p, x, cy, resolved, st, w=None, mode="none", px=11.0,
         "aptamer":  lambda: _aptamer(x, cy, w, c, st),
     }.get(g, lambda: _box(x, cy, w, c, st))
     out = draw()
-    if shadow:
-        out = f'<g{shadow}>{out}</g>'
     if inside_ok(p, mode) and show_label:
         # centre on the body, not the bounding box: the arrowhead is dead space
         body = w - (HEAD if g == "arrow" else 0)
@@ -1817,7 +1838,7 @@ def build_legend(constructs, x0, y0, wrap_w, resolved, st, font_px=BASE_FONT_PX)
 
 
 # --------------------------- render ---------------------------
-OUTPUT_EXTS = (".svg", ".png", ".pdf")
+OUTPUT_EXTS = (".svg", ".png", ".tif", ".tiff", ".pdf")
 
 # What build_figure reports back. A named tuple rather than a bare one so
 # that measuring something new does not break every caller that unpacked
@@ -1844,7 +1865,7 @@ def check_outfile(name, field="outfile"):
             f"settings sheet: {field} is {raw!r}. cistron writes "
             f"{', '.join(OUTPUT_EXTS)}, and refuses to write over anything "
             f"else - that is how a workbook gets overwritten by its own "
-            f"figure. Give it a name ending in .svg, .png or .pdf.")
+            f"figure. Give it a name ending in .svg, .png, .tif or .pdf.")
     if os.pardir in raw.replace("\\", "/").split("/"):
         raise SystemExit(
             f"settings sheet: {field} contains '..'. The figure is written "
@@ -2051,12 +2072,10 @@ def build_figure(constructs, settings, resolved, st, outfile=None,
     else:
         size = f'width="{natW:.0f}" height="{natH:.0f}"'
 
-    defs = ('<defs><filter id="soft" x="-20%" y="-40%" width="140%" height="190%">'
-            '<feDropShadow dx="0" dy="1.4" stdDeviation="1.6" flood-opacity="0.22"/>'
-            '</filter></defs>') if st.get("shadow") else ""
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" {size} '
            f'viewBox="0 0 {natW:.0f} {natH:.0f}" preserveAspectRatio="xMidYMid meet">'
-           f'{defs}<rect width="{natW:.0f}" height="{natH:.0f}" fill="{st["bg"]}"/>'
+           + ('' if st.get("_no_bg") else
+              f'<rect width="{natW:.0f}" height="{natH:.0f}" fill="{st["bg"]}"/>')
            + "".join(body) + "</svg>")
 
     basedir = settings.get("_basedir") or SCRIPT_DIR
@@ -2448,8 +2467,19 @@ def fit_warnings(constructs, settings, st, natW, natH, legend_px, leg_h,
 
 
 # --------------------------- export ---------------------------
-def convert(svg_path, target):
-    """SVG is the deliverable; .png / .pdf are a convenience on top."""
+def convert(svg_path, target, dpi=600.0):
+    """SVG is the deliverable; .png / .tif / .pdf are a convenience on top.
+
+    The raster formats are rendered here rather than left to a vector
+    editor. Exporting a bitmap from an editor goes through that editor's
+    own rasteriser, and a figure that is correct on screen can still come
+    out of one with its filled shapes missing - so the file a journal
+    receives is made from the SVG directly, by the same renderer every
+    time, at a resolution stated in real dots per inch.
+
+    The drawing carries its width in centimetres, so `dpi` here is the
+    true output resolution: 600 on a 16 cm figure is 3780 px across.
+    """
     ext = os.path.splitext(target)[1].lower()
     if ext == ".svg":
         return None
@@ -2460,11 +2490,36 @@ def convert(svg_path, target):
             f"Writing {ext} needs cairosvg:  python3 -m pip install cairosvg\n"
             f"(the SVG itself was written to {svg_path})")
     if ext == ".png":
-        cairosvg.svg2png(url=svg_path, write_to=target, scale=4)
+        cairosvg.svg2png(url=svg_path, write_to=target, dpi=dpi)
     elif ext == ".pdf":
         cairosvg.svg2pdf(url=svg_path, write_to=target)
+    elif ext in (".tif", ".tiff"):
+        try:
+            from PIL import Image
+        except ImportError:
+            raise SystemExit(
+                f"Writing {ext} needs pillow as well as cairosvg:\n"
+                f"    python3 -m pip install cairosvg pillow\n"
+                f"(the SVG itself was written to {svg_path})")
+        import io
+        png = cairosvg.svg2png(url=svg_path, dpi=dpi)
+        im = Image.open(io.BytesIO(png))
+        # A TIFF is flattened onto white rather than left with an alpha
+        # channel: transparency is what makes a figure arrive black, or
+        # with the glyphs apparently gone, in viewers and submission
+        # systems that discard the channel instead of compositing it.
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            flat = Image.new("RGB", im.size, (255, 255, 255))
+            flat.paste(im, mask=im.split()[-1])
+            im = flat
+        else:
+            im = im.convert("RGB")
+        im.save(target, format="TIFF", compression="tiff_lzw",
+                dpi=(dpi, dpi))
     else:
-        raise SystemExit(f"Cannot write {ext}. Use .svg, .png or .pdf.")
+        raise SystemExit(
+            f"Cannot write {ext}. Use .svg, .png, .tif or .pdf.")
     return target
 
 
@@ -2711,6 +2766,9 @@ def _wb_sheet_settings(wb, settings, box):
             ("palette", "", "Optional: override just the colours."),
             ("palette_mode", "sheet",
              "sheet = your colors sheet wins. theme = the palette wins."),
+            ("background", "theme",
+             "theme = the style's own page | white = pure white | "
+             "none = transparent, for pasting onto a slide."),
         ]),
         ("LABELS", [
             ("labels", "outside",
@@ -2726,7 +2784,7 @@ def _wb_sheet_settings(wb, settings, box):
             ("figure_width_cm", 16, "The panel is rendered at exactly this width."),
             ("figure_height_cm", None, "Blank keeps the natural aspect ratio."),
             ("outfile", "figure.svg",
-             "Written next to this workbook. .png or .pdf also work."),
+             "Written next to this workbook. .png, .tif or .pdf also work."),
             ("anchor_side", "right", "Which homology arm lines up across rows."),
         ]),
         ("FINE TUNING", [
@@ -3211,10 +3269,10 @@ def main(argv):
         target = target if os.path.isabs(target) else os.path.join(base, target)
         ext = os.path.splitext(target)[1].lower()
         if ext != ".svg":
-            if ext not in (".png", ".pdf"):
+            if ext not in (".png", ".pdf", ".tif", ".tiff"):
                 raise SystemExit(
                     f"outfile is {os.path.basename(target)}, and cistron "
-                    f"writes .svg, .png or .pdf. The drawing is at "
+                    f"writes .svg, .png, .tif or .pdf. The drawing is at "
                     f"{os.path.basename(path)}.")
             import tempfile
             fd, svg_tmp = tempfile.mkstemp(
@@ -3222,7 +3280,8 @@ def main(argv):
             os.close(fd)
             os.replace(path, svg_tmp)
             try:
-                convert(svg_tmp, target)
+                convert(svg_tmp, target,
+                        dpi=float(settings.get("export_dpi") or 600.0))
             except BaseException:
                 # the drawing is the only copy; keep it rather than deleting
                 # it and pointing the user at a path that no longer exists

@@ -479,6 +479,25 @@ def _cvwarn(**over):
 (ok if not _cvwarn(labels="outside", show_legend="FALSE") else bad)(
     "stays quiet when every glyph is named and there is no legend")
 
+# --------------------------------------------- 7b. no SVG filters, ever
+# A filter is the one SVG feature renderers genuinely disagree on. Every
+# glyph used to be wrapped in a filtered group for the soft styles' drop
+# shadow, and a renderer that would not resolve the filter dropped the
+# whole group - the figure opened with its backbones and labels intact
+# and every part missing, on screen and in exported bitmaps alike. No
+# theme may reintroduce one.
+print("== no SVG filters in any theme ==")
+_filtered = []
+for _th in sorted(M.THEMES):
+    _p = make_wb(f"{TMP}/filt_{_th}.xlsx", SIMPLE, settings={"theme": _th})
+    (_out, *_rest), _s, _cons, _st = render(_p)
+    _txt = svg_text(_out)
+    if "<filter" in _txt or "filter=" in _txt:
+        _filtered.append(_th)
+(ok if not _filtered else bad)(
+    "no theme emits an SVG filter",
+    "" if not _filtered else f"filters in: {', '.join(_filtered)}")
+
 # --------------------------------------------- 8. older-Python syntax
 # Nested same-delimiter quotes and backslashes inside an f-string expression
 # are legal only from Python 3.12. The code must stay importable on 3.8+.
